@@ -1,0 +1,389 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "storageAccounts_smpavdfslogix_name": {
+            "defaultValue": "smpavdfslogix",
+            "type": "String"
+        },
+        "vaults_smp_avd_rsv_prod_eus_name": {
+            "defaultValue": "smp-avd-rsv-prod-eus",
+            "type": "String"
+        },
+        "virtualNetworks_smp_avd_vnet_prod_eus_externalid": {
+            "defaultValue": "/subscriptions/07efe9a4-5734-41fa-b552-9b3624a7bd57/resourceGroups/smp-avd-rg-networking-prod-eus/providers/Microsoft.Network/virtualNetworks/smp-avd-vnet-prod-eus",
+            "type": "String"
+        }
+    },
+    "variables": {},
+    "resources": [
+        {
+            "type": "Microsoft.RecoveryServices/vaults",
+            "apiVersion": "2025-02-01",
+            "name": "[parameters('vaults_smp_avd_rsv_prod_eus_name')]",
+            "location": "eastus",
+            "sku": {
+                "name": "RS0",
+                "tier": "Standard"
+            },
+            "properties": {
+                "securitySettings": {
+                    "softDeleteSettings": {
+                        "softDeleteRetentionPeriodInDays": 14,
+                        "softDeleteState": "Enabled",
+                        "enhancedSecurityState": "Enabled"
+                    },
+                    "sourceScanConfiguration": {
+                        "state": "Disabled"
+                    }
+                },
+                "redundancySettings": {
+                    "standardTierStorageRedundancy": "GeoRedundant",
+                    "crossRegionRestore": "Disabled"
+                },
+                "publicNetworkAccess": "Enabled",
+                "restoreSettings": {
+                    "crossSubscriptionRestoreSettings": {
+                        "crossSubscriptionRestoreState": "Enabled"
+                    }
+                }
+            }
+        },
+        {
+            "type": "Microsoft.Storage/storageAccounts",
+            "apiVersion": "2025-01-01",
+            "name": "[parameters('storageAccounts_smpavdfslogix_name')]",
+            "location": "eastus",
+            "tags": {
+                "Project": "AVD-SonyMusicPub",
+                "Environment": "Prod",
+                "CostCenter": "AVD-SMP"
+            },
+            "sku": {
+                "name": "StandardV2_ZRS",
+                "tier": "Standard"
+            },
+            "kind": "FileStorage",
+            "properties": {
+                "dnsEndpointType": "Standard",
+                "allowedCopyScope": "AAD",
+                "defaultToOAuthAuthentication": true,
+                "publicNetworkAccess": "Enabled",
+                "allowCrossTenantReplication": false,
+                "minimumTlsVersion": "TLS1_2",
+                "allowBlobPublicAccess": false,
+                "allowSharedKeyAccess": true,
+                "largeFileSharesState": "Enabled",
+                "networkAcls": {
+                    "resourceAccessRules": [],
+                    "bypass": "AzureServices",
+                    "virtualNetworkRules": [
+                        {
+                            "id": "[concat(parameters('virtualNetworks_smp_avd_vnet_prod_eus_externalid'), '/subnets/GatewaySubnet')]",
+                            "action": "Allow"
+                        },
+                        {
+                            "id": "[concat(parameters('virtualNetworks_smp_avd_vnet_prod_eus_externalid'), '/subnets/smp-avd-snet-reserved-prod-eus')]",
+                            "action": "Allow"
+                        },
+                        {
+                            "id": "[concat(parameters('virtualNetworks_smp_avd_vnet_prod_eus_externalid'), '/subnets/smp-avd-snet-networking-prod-eus')]",
+                            "action": "Allow"
+                        },
+                        {
+                            "id": "[concat(parameters('virtualNetworks_smp_avd_vnet_prod_eus_externalid'), '/subnets/smp-avd-snet-dnsforwarders-prod-eus')]",
+                            "action": "Allow"
+                        },
+                        {
+                            "id": "[concat(parameters('virtualNetworks_smp_avd_vnet_prod_eus_externalid'), '/subnets/AzureBastionSubnet')]",
+                            "action": "Allow"
+                        },
+                        {
+                            "id": "[concat(parameters('virtualNetworks_smp_avd_vnet_prod_eus_externalid'), '/subnets/AzureFirewallSubnet')]",
+                            "action": "Allow"
+                        },
+                        {
+                            "id": "[concat(parameters('virtualNetworks_smp_avd_vnet_prod_eus_externalid'), '/subnets/AzureFirewallManagementSubnet')]",
+                            "action": "Allow"
+                        },
+                        {
+                            "id": "[concat(parameters('virtualNetworks_smp_avd_vnet_prod_eus_externalid'), '/subnets/smp-avd-snet-sessionhosts-1-prod-eus')]",
+                            "action": "Allow"
+                        },
+                        {
+                            "id": "[concat(parameters('virtualNetworks_smp_avd_vnet_prod_eus_externalid'), '/subnets/smp-avd-snet-sessionhosts-2-prod-eus')]",
+                            "action": "Allow"
+                        }
+                    ],
+                    "ipRules": [
+                        {
+                            "value": "49.206.113.199",
+                            "action": "Allow"
+                        }
+                    ],
+                    "defaultAction": "Deny"
+                },
+                "supportsHttpsTrafficOnly": true,
+                "encryption": {
+                    "requireInfrastructureEncryption": true,
+                    "services": {
+                        "file": {
+                            "keyType": "Account",
+                            "enabled": true
+                        },
+                        "blob": {
+                            "keyType": "Account",
+                            "enabled": true
+                        }
+                    },
+                    "keySource": "Microsoft.Storage"
+                }
+            }
+        },
+        {
+            "type": "Microsoft.RecoveryServices/vaults/backupPolicies",
+            "apiVersion": "2025-02-01",
+            "name": "[concat(parameters('vaults_smp_avd_rsv_prod_eus_name'), '/DailyPolicy-mfascmmp')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.RecoveryServices/vaults', parameters('vaults_smp_avd_rsv_prod_eus_name'))]"
+            ],
+            "properties": {
+                "backupManagementType": "AzureStorage",
+                "workLoadType": "AzureFileShare",
+                "schedulePolicy": {
+                    "schedulePolicyType": "SimpleSchedulePolicy",
+                    "scheduleRunFrequency": "Daily",
+                    "scheduleRunTimes": [
+                        "2025-09-08T19:30:00Z"
+                    ],
+                    "scheduleWeeklyFrequency": 0
+                },
+                "retentionPolicy": {
+                    "retentionPolicyType": "LongTermRetentionPolicy",
+                    "dailySchedule": {
+                        "retentionTimes": [
+                            "2025-09-08T19:30:00Z"
+                        ],
+                        "retentionDuration": {
+                            "count": 30,
+                            "durationType": "Days"
+                        }
+                    }
+                },
+                "timeZone": "UTC",
+                "protectedItemsCount": 0
+            }
+        },
+        {
+            "type": "Microsoft.RecoveryServices/vaults/backupPolicies",
+            "apiVersion": "2025-02-01",
+            "name": "[concat(parameters('vaults_smp_avd_rsv_prod_eus_name'), '/DefaultPolicy')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.RecoveryServices/vaults', parameters('vaults_smp_avd_rsv_prod_eus_name'))]"
+            ],
+            "properties": {
+                "backupManagementType": "AzureIaasVM",
+                "policyType": "V1",
+                "instantRPDetails": {},
+                "schedulePolicy": {
+                    "schedulePolicyType": "SimpleSchedulePolicy",
+                    "scheduleRunFrequency": "Daily",
+                    "scheduleRunTimes": [
+                        "2025-09-08T17:00:00Z"
+                    ],
+                    "scheduleWeeklyFrequency": 0
+                },
+                "retentionPolicy": {
+                    "retentionPolicyType": "LongTermRetentionPolicy",
+                    "dailySchedule": {
+                        "retentionTimes": [
+                            "2025-09-08T17:00:00Z"
+                        ],
+                        "retentionDuration": {
+                            "count": 30,
+                            "durationType": "Days"
+                        }
+                    }
+                },
+                "instantRpRetentionRangeInDays": 2,
+                "timeZone": "UTC",
+                "protectedItemsCount": 0
+            }
+        },
+        {
+            "type": "Microsoft.RecoveryServices/vaults/backupPolicies",
+            "apiVersion": "2025-02-01",
+            "name": "[concat(parameters('vaults_smp_avd_rsv_prod_eus_name'), '/EnhancedPolicy')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.RecoveryServices/vaults', parameters('vaults_smp_avd_rsv_prod_eus_name'))]"
+            ],
+            "properties": {
+                "backupManagementType": "AzureIaasVM",
+                "policyType": "V2",
+                "instantRPDetails": {},
+                "schedulePolicy": {
+                    "schedulePolicyType": "SimpleSchedulePolicyV2",
+                    "scheduleRunFrequency": "Hourly",
+                    "hourlySchedule": {
+                        "interval": 4,
+                        "scheduleWindowStartTime": "2025-09-08T08:00:00Z",
+                        "scheduleWindowDuration": 12
+                    }
+                },
+                "retentionPolicy": {
+                    "retentionPolicyType": "LongTermRetentionPolicy",
+                    "dailySchedule": {
+                        "retentionTimes": [
+                            "2025-09-08T08:00:00Z"
+                        ],
+                        "retentionDuration": {
+                            "count": 30,
+                            "durationType": "Days"
+                        }
+                    }
+                },
+                "instantRpRetentionRangeInDays": 2,
+                "timeZone": "UTC",
+                "protectedItemsCount": 0
+            }
+        },
+        {
+            "type": "Microsoft.RecoveryServices/vaults/backupPolicies",
+            "apiVersion": "2025-02-01",
+            "name": "[concat(parameters('vaults_smp_avd_rsv_prod_eus_name'), '/HourlyLogBackup')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.RecoveryServices/vaults', parameters('vaults_smp_avd_rsv_prod_eus_name'))]"
+            ],
+            "properties": {
+                "backupManagementType": "AzureWorkload",
+                "workLoadType": "SQLDataBase",
+                "settings": {
+                    "timeZone": "UTC",
+                    "issqlcompression": false,
+                    "isCompression": false
+                },
+                "subProtectionPolicy": [
+                    {
+                        "policyType": "Full",
+                        "schedulePolicy": {
+                            "schedulePolicyType": "SimpleSchedulePolicy",
+                            "scheduleRunFrequency": "Daily",
+                            "scheduleRunTimes": [
+                                "2025-09-08T17:00:00Z"
+                            ],
+                            "scheduleWeeklyFrequency": 0
+                        },
+                        "retentionPolicy": {
+                            "retentionPolicyType": "LongTermRetentionPolicy",
+                            "dailySchedule": {
+                                "retentionTimes": [
+                                    "2025-09-08T17:00:00Z"
+                                ],
+                                "retentionDuration": {
+                                    "count": 30,
+                                    "durationType": "Days"
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "policyType": "Log",
+                        "schedulePolicy": {
+                            "schedulePolicyType": "LogSchedulePolicy",
+                            "scheduleFrequencyInMins": 60
+                        },
+                        "retentionPolicy": {
+                            "retentionPolicyType": "SimpleRetentionPolicy",
+                            "retentionDuration": {
+                                "count": 30,
+                                "durationType": "Days"
+                            }
+                        }
+                    }
+                ],
+                "timeZone": "UTC",
+                "protectedItemsCount": 0
+            }
+        },
+        {
+            "type": "Microsoft.RecoveryServices/vaults/replicationAlertSettings",
+            "apiVersion": "2025-02-01",
+            "name": "[concat(parameters('vaults_smp_avd_rsv_prod_eus_name'), '/defaultAlertSetting')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.RecoveryServices/vaults', parameters('vaults_smp_avd_rsv_prod_eus_name'))]"
+            ],
+            "properties": {
+                "sendToOwners": "DoNotSend",
+                "customEmailAddresses": []
+            }
+        },
+        {
+            "type": "Microsoft.RecoveryServices/vaults/replicationVaultSettings",
+            "apiVersion": "2025-02-01",
+            "name": "[concat(parameters('vaults_smp_avd_rsv_prod_eus_name'), '/default')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.RecoveryServices/vaults', parameters('vaults_smp_avd_rsv_prod_eus_name'))]"
+            ],
+            "properties": {}
+        },
+        {
+            "type": "Microsoft.Storage/storageAccounts/fileServices",
+            "apiVersion": "2025-01-01",
+            "name": "[concat(parameters('storageAccounts_smpavdfslogix_name'), '/default')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccounts_smpavdfslogix_name'))]"
+            ],
+            "sku": {
+                "name": "StandardV2_ZRS",
+                "tier": "Standard"
+            },
+            "properties": {
+                "protocolSettings": {
+                    "smb": {
+                        "multichannel": {
+                            "enabled": false
+                        }
+                    }
+                },
+                "cors": {
+                    "corsRules": []
+                },
+                "shareDeleteRetentionPolicy": {
+                    "enabled": true,
+                    "days": 14
+                }
+            }
+        },
+        {
+            "type": "Microsoft.Storage/storageAccounts/privateEndpointConnections",
+            "apiVersion": "2025-01-01",
+            "name": "[concat(parameters('storageAccounts_smpavdfslogix_name'), '/', parameters('storageAccounts_smpavdfslogix_name'), '.56b95b59-dad7-44c9-ac4a-4e2bffb06c16')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccounts_smpavdfslogix_name'))]"
+            ],
+            "properties": {
+                "privateEndpoint": {},
+                "privateLinkServiceConnectionState": {
+                    "status": "Approved",
+                    "description": "Auto-Approved",
+                    "actionRequired": "None"
+                }
+            }
+        },
+        {
+            "type": "Microsoft.Storage/storageAccounts/fileServices/shares",
+            "apiVersion": "2025-01-01",
+            "name": "[concat(parameters('storageAccounts_smpavdfslogix_name'), '/default/fslogix')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/fileServices', parameters('storageAccounts_smpavdfslogix_name'), 'default')]",
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('storageAccounts_smpavdfslogix_name'))]"
+            ],
+            "properties": {
+                "provisionedIops": 1060,
+                "provisionedBandwidthMibps": 66,
+                "shareQuota": 300,
+                "enabledProtocols": "SMB"
+            }
+        }
+    ]
+}
